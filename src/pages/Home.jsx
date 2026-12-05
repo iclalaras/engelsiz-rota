@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import CafeCard from '../components/CafeCard';
 import Icon from '../components/Icon';
 import { features, searchText } from '../data';
 
 export function CafeList({ cafes, saved, title, emptyMessage, emptyAction, onToggleSaved, onDetails }) {
   const [query, setQuery] = useState('');
+  const [submittedQuery, setSubmittedQuery] = useState('');
+  const resultSummary = useRef(null);
   const [filters, setFilters] = useState([]);
   const [more, setMore] = useState(false);
-  const term = searchText(query.trim());
+  const terms = searchText(submittedQuery).split(/\s+/).filter(Boolean);
   const visible = cafes.filter(cafe => {
     const location = [cafe.name, cafe.city, cafe.district, cafe.address].join(' ');
-    return searchText(location).includes(term) && filters.every(key => cafe.features[key] === 'yes');
+    const searchable = searchText(location);
+    return terms.every(term => searchable.includes(term)) && filters.every(key => cafe.features[key] === 'yes');
   });
-  const hasCriteria = Boolean(term || filters.length);
+  const hasCriteria = Boolean(submittedQuery || filters.length);
 
   function filterButton({ key, label, icon }) {
     const selected = filters.includes(key);
@@ -21,7 +24,14 @@ export function CafeList({ cafes, saved, title, emptyMessage, emptyAction, onTog
       <Icon name={icon} size={18}/>{label}
     </button>;
   }
+  function submitSearch(event) {
+    event.preventDefault();
+    setSubmittedQuery(query.trim());
+    resultSummary.current.focus();
+  }
+
   function clearSearch() {
+    setSubmittedQuery('');
     setQuery('');
     setFilters([]);
   }
@@ -29,13 +39,18 @@ export function CafeList({ cafes, saved, title, emptyMessage, emptyAction, onTog
   return <>
     <div className="results-head">
       <h1 id="results-title" tabIndex="-1">{title}</h1>
-      <span role="status">{visible.length} mekan</span>
     </div>
     <section className="filter-block list-tools" aria-label="Arama ve erişilebilirlik filtreleri">
-      <label className="search">
-        <Icon name="search"/><span className="sr">Kafe veya konum ara</span>
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Kafe, ilçe veya mahalle ara…"/>
-      </label>
+      <form className="search" role="search" onSubmit={submitSearch}>
+        <input type="search" aria-label="Kafe veya konum ara" value={query}
+          onChange={event => {
+            const value = event.target.value;
+            setQuery(value);
+            if (!value.trim()) setSubmittedQuery('');
+          }}
+          placeholder="Kafe, ilçe veya mahalle ara…"/>
+        <button className="primary search-submit" type="submit"><Icon name="search" size={17}/>Ara</button>
+      </form>
       <div className="filters">
         <span className="filter-title"><Icon name="filters" size={18}/>Filtreler</span>
         {features.slice(0, 4).map(filterButton)}
@@ -45,6 +60,9 @@ export function CafeList({ cafes, saved, title, emptyMessage, emptyAction, onTog
         {features.slice(4).filter(feature => more || filters.includes(feature.key)).map(filterButton)}
       </div>
     </section>
+    <p className="result-summary" ref={resultSummary} tabIndex="-1" role="status">
+      {submittedQuery ? '“' + submittedQuery + '” için ' + visible.length + ' mekan bulundu.' : visible.length + ' mekan'}
+    </p>
     <div className="cards">{visible.map(cafe =>
       <CafeCard key={cafe.id} cafe={cafe} isSaved={saved.includes(cafe.id)} onToggleSaved={onToggleSaved} onDetails={onDetails}/>
     )}</div>
